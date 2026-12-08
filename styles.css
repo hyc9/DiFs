@@ -742,12 +742,6 @@ td.win {
   font-size: 0.85rem;
 }
 
-.cite-note {
-  margin: 12px 0 0;
-  color: var(--muted);
-  font-size: 0.92rem;
-}
-
 .footer {
   padding: 28px 0 40px;
   color: var(--muted);
