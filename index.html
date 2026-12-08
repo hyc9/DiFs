@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DiFs: Dynamic-in-Few-Step for Efficient Video Generation</title>
+  <meta name="description" content="DiFs unifies 4-step distillation and dynamic structural pruning for video diffusion. On Wan-14B it measures a 30.01× DiT-backbone speedup over the 50-step teacher. AAAI 2027.">
+  <meta name="author" content="Yu Cheng, Siyue Yao, Zhongang Qi, Shanyan Guan, Wei Li, Fajie Yuan">
+  <meta name="theme-color" content="#f3efe6">
+  <link rel="canonical" href="https://hyc9.github.io/DiFs/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DiFs: Dynamic-in-Few-Step">
+  <meta property="og:description" content="Unifying dynamic computation and few-step distillation for efficient video generation. 30.01× DiT-backbone speedup on Wan-14B. AAAI 2027.">
+  <meta property="og:url" content="https://hyc9.github.io/DiFs/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ScholarlyArticle",
+    "headline": "Dynamic-in-Few-Step: Unifying Dynamic Computation and Few-Step Distillation for Efficient Video Generation",
+    "author": [
+      {"@type": "Person", "name": "Yu Cheng", "affiliation": "Zhejiang University; Westlake University; BlueImage, vivo"},
+      {"@type": "Person", "name": "Siyue Yao", "affiliation": "BlueImage, vivo; Xi'an Jiaotong-Liverpool University"},
+      {"@type": "Person", "name": "Zhongang Qi", "affiliation": "BlueImage, vivo"},
+      {"@type": "Person", "name": "Shanyan Guan", "affiliation": "BlueImage, vivo"},
+      {"@type": "Person", "name": "Wei Li", "affiliation": "BlueImage, vivo"},
+      {"@type": "Person", "name": "Fajie Yuan", "affiliation": "Westlake University"}
+    ],
+    "publisher": {"@type": "Organization", "name": "AAAI"},
+    "datePublished": "2027",
+    "about": "Efficient video generation"
+  }
+  </script>
+</head>
+<body id="top">
+  <a class="skip" href="#content">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top">DiFs</a>
+      <button class="burger" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span class="sr">Menu</span>
+        <span aria-hidden="true"></span>
+      </button>
+      <nav class="nav-links" id="site-nav">
+        <a href="#overview">Overview</a>
+        <a href="#method">Method</a>
+        <a href="#findings">Findings</a>
+        <a href="#results">Results</a>
+        <a href="#cite">Cite</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="hero">
+      <div class="wrap">
+        <p class="kicker">AAAI 2027</p>
+        <div>
+            <h1>Dynamic-in-Few-Step</h1>
+            <p class="lede">Unifying dynamic computation and few-step distillation for efficient video generation.</p>
+            <ul class="authors">
+              <li>Yu Cheng<sup>1,2,3</sup></li>
+              <li>Siyue Yao<sup>3,4</sup></li>
+              <li>Zhongang Qi<sup>3,†</sup></li>
+              <li>Shanyan Guan<sup>3</sup></li>
+              <li>Wei Li<sup>3</sup></li>
+              <li>Fajie Yuan<sup>2,†</sup></li>
+            </ul>
+            <p class="affils">
+              <span><sup>1</sup>Zhejiang University</span>
+              <span><sup>2</sup>Westlake University</span>
+              <span><sup>3</sup>BlueImage, vivo</span>
+              <span><sup>4</sup>Xi'an Jiaotong-Liverpool University</span>
+            </p>
+            <p class="corr">† Corresponding authors</p>
+            <p class="emails">
+              <a href="mailto:chengyu@westlake.edu.cn">chengyu@westlake.edu.cn</a>
+              <a href="mailto:qizhongang@vivo.com">qizhongang@vivo.com</a>
+              <a href="mailto:yuanfajie@westlake.edu.cn">yuanfajie@westlake.edu.cn</a>
+            </p>
+            <div class="actions">
+              <a class="btn" href="https://arxiv.org/abs/2607.06631">arXiv</a>
+              <span class="btn btn-ghost">Code coming soon</span>
+            </div>
+        </div>
+
+        <ul class="stats">
+          <li>
+            <span class="num">30.01×</span>
+            <span class="stat-label">DiT-backbone speedup</span>
+            <span class="stat-hint">Wan-14B vs. the 50-step teacher</span>
+          </li>
+          <li>
+            <span class="num">24.88×</span>
+            <span class="stat-label">From 4-step distillation</span>
+            <span class="stat-hint">50→4 steps with CFG folding</span>
+          </li>
+          <li>
+            <span class="num">1.21×</span>
+            <span class="stat-label">From dynamic pruning</span>
+            <span class="stat-hint">On top of that distilled model</span>
+          </li>
+          <li>
+            <span class="num">24%</span>
+            <span class="stat-label">Per-step FLOPs removed</span>
+            <span class="stat-hint">Wan-14B, averaged over 4 steps</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <section id="overview">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="index">01</p>
+          <h2>Overview</h2>
+        </div>
+        <div class="abstract">
+          <p>Video Diffusion Models (VDMs) deliver compelling visual fidelity, yet their heavy inference cost remains a major barrier to deployment. While few-step distillation dramatically reduces the number of denoising steps, existing methods still execute the same full, static network at every step—ignoring the coarse-to-fine heterogeneity across noise levels, where early steps establish global layout, final steps synthesize fine details, and intermediate steps primarily transition established semantics.</p>
+          <p><strong>DiFs</strong> (<em>Dynamic-in-Few-Step</em>) resolves this redundancy by unifying dynamic structural pruning with 4-step Distribution Matching Distillation (DMD). Instead of applying post-hoc compression to a fixed pipeline, DiFs jointly optimizes the denoising trajectory and step-specific attention-head and FFN-channel masks, transforming a pretrained VDM into a compact, step-aware Mixture-of-Models (MoM). A reverse-order progressive curriculum and an output-rollout fake-score objective stabilize this co-optimization, while a specialized inference engine executes the sparse subnetworks directly from a single unified super-model.</p>
+          <p>On Wan2.1-14B, 4-step distillation achieves a measured 24.88× DiT-backbone speedup over the 50-step teacher; on top of this baseline, dynamic pruning removes 24% of the remaining per-step FLOPs for an additional 1.21× wall-clock gain—reaching 30.01× overall while maintaining competitive VBench quality. Because each step exports a standard dense subnetwork, DiFs is orthogonal to and naturally compatible with sparse attention, quantization, and system-level optimizations.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="method">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="index">02</p>
+          <h2>Method</h2>
+        </div>
+        <ul class="chips">
+          <li>Wan2.1 text-to-video</li>
+          <li>1.3B and 14B</li>
+          <li>4-step DMD</li>
+          <li>Head and FFN masks</li>
+          <li>480×832 · 5s · 16 fps</li>
+        </ul>
+        <ol class="steps">
+          <li>
+            <p class="index">01</p>
+            <h3>Joint distillation and pruning</h3>
+            <p>The 4-step generator and the step-wise masks are trained together. Each step keeps its own attention heads and FFN channels, so the pretrained model becomes four subnetworks.</p>
+          </li>
+          <li>
+            <p class="index">02</p>
+            <h3>Progressive training with output rollout</h3>
+            <p>Sparsity is introduced from the final denoising step backward. The fake score network is trained on a full detached rollout through the final denoising step, so pruning at early steps is anchored to the final output distribution.</p>
+          </li>
+          <li>
+            <p class="index">03</p>
+            <h3>Unified super-model</h3>
+            <p>Active weights from all four steps are packed into one super-model, θ<sub>union</sub>, the union of parameters kept at any step. Each step gathers its subset with an index table, instead of storing four separate networks.</p>
+          </li>
+        </ol>
+        <figure>
+          <a class="frame" href="assets/framework.png" target="_blank" rel="noopener">
+            <img src="assets/framework.png" width="3924" height="2062" alt="Training diagram. Four denoising steps each carry attention-head and feed-forward masks. Output rollout finishes the video with gradients stopped and trains the fake score. At inference, one super-model holds the union of active weights and a per-step index gathers the subset.">
+          </a>
+          <figcaption>Joint training of the masks and the 4-step generator, output rollout for the fake score, and inference from the unified super-model θ<sub>union</sub>.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="findings">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="index">03</p>
+          <h2>What gets pruned</h2>
+        </div>
+        <div class="findings-grid">
+          <article>
+            <h3>The ends stay expensive</h3>
+            <p>On Wan-1.3B, the learned policy retains 88.4% and 89.1% of FLOPs at the first and last steps, compared to 78.5% and 77.1% at the intermediate steps. The initial step builds global layout from noise and the final step renders high-frequency detail, whereas intermediate steps mostly transition established semantics. Wan-14B exhibits the same U-shaped pattern at a lower average FLOPs retention of 76%.</p>
+          </article>
+          <article>
+            <h3>Deep layers freeze first</h3>
+            <p>Deeper blocks lose more capacity than shallow ones, especially in self- and cross-attention at the middle steps. Those layers carry high-level semantics, which settle early. The network can stop updating them and spend the remaining budget on shallow texture.</p>
+          </article>
+        </div>
+        <figure>
+          <a class="frame" href="assets/heatmap.png" target="_blank" rel="noopener">
+            <img src="assets/heatmap.png" width="1951" height="932" alt="Heatmap of active ratios for self-attention, cross-attention, and feed-forward layers across transformer depth and four inference steps. Deeper layers, and the middle steps, are pruned more." loading="lazy">
+          </a>
+          <figcaption>Retention on Wan-1.3B across depth and the four steps. Dark is kept. Light is pruned. Self-attention, cross-attention, and the FFN each follow their own pattern.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="results">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="index">04</p>
+          <h2>Results</h2>
+        </div>
+        <p class="prose">Latency measures the DiT backbone only (excluding VAE decoding and text encoding) on a single Kunlun P800 XPU for a 5-second video at 480×832 and 16 fps. Speedup is computed against the 50-step teacher of the same scale.</p>
+
+        <div class="table-block">
+          <h3>Wan2.1-14B</h3>
+          <p class="table-meta">Joint pruning is 40.72 s, against 49.12 s for distillation alone and 1222.16 s for the teacher.</p>
+          <p class="scroll-hint">Scroll for every metric</p>
+          <div class="table-scroll">
+            <table>
+              <caption class="sr">VBench and DiT latency on Wan2.1-14B</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Method</th>
+                  <th scope="col">Latency (s)</th>
+                  <th scope="col">Speedup</th>
+                  <th scope="col" title="Imaging quality">Imaging</th>
+                  <th scope="col" title="Aesthetic quality">Aesthetic</th>
+                  <th scope="col" title="Motion smoothness">Motion</th>
+                  <th scope="col" title="Dynamic degree">Dynamic</th>
+                  <th scope="col" title="Background consistency">Backgr.</th>
+                  <th scope="col" title="Subject consistency">Subject</th>
+                  <th scope="col" title="Scene consistency">Scene</th>
+                  <th scope="col" title="Overall consistency">Overall</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">50-step teacher</th>
+                  <td>1222.16</td>
+                  <td>1.00×</td>
+                  <td>69.43</td>
+                  <td>66.07</td>
+                  <td>98.30</td>
+                  <td>65.46</td>
+                  <td>98.09</td>
+                  <td>97.52</td>
+                  <td>45.75</td>
+                  <td>25.91</td>
+                </tr>
+                <tr>
+                  <th scope="row">Ours (Distill)</th>
+                  <td>49.12</td>
+                  <td>24.88×</td>
+                  <td>68.17</td>
+                  <td>67.93</td>
+                  <td>98.32</td>
+                  <td>69.44</td>
+                  <td>96.25</td>
+                  <td>95.69</td>
+                  <td>51.24</td>
+                  <td>26.96</td>
+                </tr>
+                <tr class="joint">
+                  <th scope="row">Ours (Joint)</th>
+                  <td class="win">40.72</td>
+                  <td class="win">30.01×</td>
+                  <td>69.31</td>
+                  <td>69.36</td>
+                  <td>98.90</td>
+                  <td>62.17</td>
+                  <td>96.98</td>
+                  <td>97.15</td>
+                  <td>45.57</td>
+                  <td>26.12</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="table-block">
+          <h3>Wan2.1-1.3B</h3>
+          <p class="table-meta">The same recipe removes 17% of per-step FLOPs and adds 1.09× on top of 4-step distillation.</p>
+          <p class="scroll-hint">Scroll for every metric</p>
+          <div class="table-scroll">
+            <table>
+              <caption class="sr">VBench and DiT latency on Wan2.1-1.3B</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Method</th>
+                  <th scope="col">Latency (s)</th>
+                  <th scope="col">Speedup</th>
+                  <th scope="col" title="Imaging quality">Imaging</th>
+                  <th scope="col" title="Aesthetic quality">Aesthetic</th>
+                  <th scope="col" title="Motion smoothness">Motion</th>
+                  <th scope="col" title="Dynamic degree">Dynamic</th>
+                  <th scope="col" title="Background consistency">Backgr.</th>
+                  <th scope="col" title="Subject consistency">Subject</th>
+                  <th scope="col" title="Scene consistency">Scene</th>
+                  <th scope="col" title="Overall consistency">Overall</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">50-step teacher</th>
+                  <td>325.84</td>
+                  <td>1.00×</td>
+                  <td>67.01</td>
+                  <td>65.46</td>
+                  <td>98.52</td>
+                  <td>65.19</td>
+                  <td>97.93</td>
+                  <td>97.56</td>
+                  <td>45.06</td>
+                  <td>25.57</td>
+                </tr>
+                <tr>
+                  <th scope="row">Ours (Distill)</th>
+                  <td>12.93</td>
+                  <td>25.20×</td>
+                  <td>70.67</td>
+                  <td>67.81</td>
+                  <td>98.61</td>
+                  <td>68.06</td>
+                  <td>96.26</td>
+                  <td>96.35</td>
+                  <td>44.11</td>
+                  <td>25.88</td>
+                </tr>
+                <tr class="joint">
+                  <th scope="row">Ours (Joint)</th>
+                  <td class="win">11.78</td>
+                  <td class="win">27.66×</td>
+                  <td>71.36</td>
+                  <td>66.45</td>
+                  <td>98.17</td>
+                  <td>80.56</td>
+                  <td>95.63</td>
+                  <td>95.80</td>
+                  <td>43.68</td>
+                  <td>25.86</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="scale-note">On Wan-14B, joint pruning improves 5 of 8 VBench metrics relative to distillation alone (imaging quality, aesthetic quality, motion smoothness, background consistency, and subject consistency), while trading off dynamic degree, scene consistency, and overall consistency. The pruning gain scales favorably with model size: 17% per-step FLOPs reduction (1.09×) on 1.3B versus 24% (1.21×) on 14B. DiFs is orthogonal to system-level and attention-level optimizations.</p>
+        </div>
+
+        <div class="table-block">
+          <h3>Ablation of training designs</h3>
+          <p class="table-meta">Wan-1.3B parameter sparsity (averaged over 4 steps) before visible collapse (camera drift, blur, visual artifacts, or frozen motion). Ablated variants hit a collapse wall at 1.2%–2.3%, whereas full DiFs stably reaches 20.1%.</p>
+          <ul class="ablation">
+            <li>
+              <span>Shared mask</span>
+              <strong>1.2%</strong>
+            </li>
+            <li>
+              <span>No curriculum</span>
+              <strong>2.3%</strong>
+            </li>
+            <li>
+              <span>No rollout</span>
+              <strong>1.9%</strong>
+            </li>
+            <li class="full">
+              <span>Full DiFs</span>
+              <strong>20.1%</strong>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="cite">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="index">05</p>
+          <h2>Citation</h2>
+        </div>
+        <div class="cite-card">
+          <div class="cite-toolbar">
+            <button class="btn btn-ghost" id="copy-bib" type="button">Copy BibTeX</button>
+          </div>
+          <pre id="bibtex">@inproceedings{cheng2027difs,
+  title     = {Dynamic-in-Few-Step: Unifying Dynamic Computation and Few-Step Distillation for Efficient Video Generation},
+  author    = {Cheng, Yu and Yao, Siyue and Qi, Zhongang and Guan, Shanyan and Li, Wei and Yuan, Fajie},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2027},
+  eprint    = {2607.06631},
+  archivePrefix = {arXiv},
+  url       = {https://arxiv.org/abs/2607.06631}
+}</pre>
+        </div>
+        <p class="cite-note">Extended version: <a href="https://arxiv.org/abs/2607.06631">arXiv:2607.06631</a>. Proceedings details can be filled in once the AAAI version is posted.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p>DiFs · Dynamic-in-Few-Step · AAAI 2027 · Zhejiang University · Westlake University · BlueImage, vivo · Xi'an Jiaotong-Liverpool University</p>
+      <p><a href="https://arxiv.org/abs/2607.06631">arXiv:2607.06631</a></p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var nav = document.getElementById("site-nav");
+      var burger = document.querySelector(".burger");
+      burger.addEventListener("click", function () {
+        var open = nav.classList.toggle("open");
+        burger.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      nav.addEventListener("click", function (event) {
+        if (event.target.closest("a")) {
+          nav.classList.remove("open");
+          burger.setAttribute("aria-expanded", "false");
+        }
+      });
+      var button = document.getElementById("copy-bib");
+      var bib = document.getElementById("bibtex");
+      button.addEventListener("click", function () {
+        var text = bib.textContent.trim();
+        var done = function () {
+          button.textContent = "Copied";
+          setTimeout(function () { button.textContent = "Copy BibTeX"; }, 1600);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () {
+            button.textContent = "Select the text";
+          });
+        } else {
+          button.textContent = "Select the text";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
