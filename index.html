@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DiFs: Dynamic-in-Few-Step for Efficient Video Generation</title>
   <meta name="description" content="DiFs unifies 4-step distillation and dynamic structural pruning for video diffusion. On Wan-14B it measures a 30.01× DiT-backbone speedup over the 50-step teacher. AAAI 2027.">
-  <meta name="author" content="Yu Cheng, Siyue Yao, Zhongang Qi, Shanyan Guan, Wei Li, Fajie Yuan">
+  <meta name="author" content="Yu Cheng, Siyue Yao, Shanyan Guan, Wei Li, Fajie Yuan, Zhongang Qi">
   <meta name="theme-color" content="#f3efe6">
   <link rel="canonical" href="https://hyc9.github.io/DiFs/">
   <meta property="og:type" content="website">
@@ -22,10 +22,10 @@
     "author": [
       {"@type": "Person", "name": "Yu Cheng", "affiliation": "Zhejiang University; Westlake University; BlueImage, vivo"},
       {"@type": "Person", "name": "Siyue Yao", "affiliation": "BlueImage, vivo; Xi'an Jiaotong-Liverpool University"},
-      {"@type": "Person", "name": "Zhongang Qi", "affiliation": "BlueImage, vivo"},
       {"@type": "Person", "name": "Shanyan Guan", "affiliation": "BlueImage, vivo"},
       {"@type": "Person", "name": "Wei Li", "affiliation": "BlueImage, vivo"},
-      {"@type": "Person", "name": "Fajie Yuan", "affiliation": "Westlake University"}
+      {"@type": "Person", "name": "Fajie Yuan", "affiliation": "Westlake University"},
+      {"@type": "Person", "name": "Zhongang Qi", "affiliation": "BlueImage, vivo"}
     ],
     "publisher": {"@type": "Organization", "name": "AAAI"},
     "datePublished": "2027",
@@ -63,10 +63,10 @@
             <ul class="authors">
               <li>Yu Cheng<sup>1,2,3</sup></li>
               <li>Siyue Yao<sup>3,4</sup></li>
-              <li>Zhongang Qi<sup>3,†</sup></li>
               <li>Shanyan Guan<sup>3</sup></li>
               <li>Wei Li<sup>3</sup></li>
-              <li>Fajie Yuan<sup>2,†</sup></li>
+              <li>Fajie Yuan<sup>2</sup></li>
+              <li>Zhongang Qi<sup>3,†</sup></li>
             </ul>
             <p class="affils">
               <span><sup>1</sup>Zhejiang University</span>
@@ -74,11 +74,10 @@
               <span><sup>3</sup>BlueImage, vivo</span>
               <span><sup>4</sup>Xi'an Jiaotong-Liverpool University</span>
             </p>
-            <p class="corr">† Corresponding authors</p>
+            <p class="corr">† Corresponding author</p>
             <p class="emails">
               <a href="mailto:chengyu@westlake.edu.cn">chengyu@westlake.edu.cn</a>
               <a href="mailto:qizhongang@vivo.com">qizhongang@vivo.com</a>
-              <a href="mailto:yuanfajie@westlake.edu.cn">yuanfajie@westlake.edu.cn</a>
             </p>
             <div class="actions">
               <a class="btn" href="https://arxiv.org/abs/2607.06631">arXiv</a>
@@ -266,7 +265,7 @@
 
         <div class="table-block">
           <h3>Wan2.1-1.3B</h3>
-          <p class="table-meta">The same recipe removes 17% of per-step FLOPs and adds 1.09× on top of 4-step distillation.</p>
+          <p class="table-meta">The same recipe removes 17% of per-step FLOPs and adds 1.10× on top of 4-step distillation.</p>
           <p class="scroll-hint">Scroll for every metric</p>
           <div class="table-scroll">
             <table>
@@ -329,7 +328,7 @@
               </tbody>
             </table>
           </div>
-          <p class="scale-note">On Wan-14B, joint pruning improves 5 of 8 VBench metrics relative to distillation alone (imaging quality, aesthetic quality, motion smoothness, background consistency, and subject consistency), while trading off dynamic degree, scene consistency, and overall consistency. The pruning gain scales favorably with model size: 17% per-step FLOPs reduction (1.09×) on 1.3B versus 24% (1.21×) on 14B. DiFs is orthogonal to system-level and attention-level optimizations.</p>
+          <p class="scale-note">On Wan-14B, joint pruning improves 5 of 8 VBench metrics relative to distillation alone (imaging quality, aesthetic quality, motion smoothness, background consistency, and subject consistency), while trading off dynamic degree, scene consistency, and overall consistency. The pruning gain scales favorably with model size: 17% per-step FLOPs reduction (1.10×) on 1.3B versus 24% (1.21×) on 14B. DiFs is orthogonal to system-level and attention-level optimizations.</p>
         </div>
 
         <div class="table-block">
@@ -369,7 +368,7 @@
           </div>
           <pre id="bibtex">@inproceedings{cheng2027difs,
   title     = {Dynamic-in-Few-Step: Unifying Dynamic Computation and Few-Step Distillation for Efficient Video Generation},
-  author    = {Cheng, Yu and Yao, Siyue and Qi, Zhongang and Guan, Shanyan and Li, Wei and Yuan, Fajie},
+  author    = {Cheng, Yu and Yao, Siyue and Guan, Shanyan and Li, Wei and Yuan, Fajie and Qi, Zhongang},
   booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
   year      = {2027},
   eprint    = {2607.06631},
